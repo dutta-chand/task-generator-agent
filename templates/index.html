@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Generation Agent</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 980px;
+            margin: 0 auto;
+            padding: 36px 20px 60px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        /* ── Header ── */
+        .header {
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 30px;
+            font-weight: 700;
+            color: #111;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 14px;
+            margin-top: 4px;
+        }
+
+        /* ── Generate button ── */
+        .controls {
+            display: flex;
+            justify-content: center;
+        }
+
+        .btn-generate {
+            padding: 11px 36px;
+            font-size: 15px;
+            font-weight: 600;
+            color: #fff;
+            background: #2563eb;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+            min-width: 170px;
+        }
+
+        .btn-generate:hover:not(:disabled) {
+            background: #1d4ed8;
+        }
+
+        .btn-generate:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        /* ── Calendar + filters row ── */
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            align-items: flex-start;
+        }
+
+        .calendar-block {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .calendar-block label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #555;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        #datePicker {
+            padding: 8px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 14px;
+            color: #333;
+            background: #fff;
+            cursor: pointer;
+            width: 180px;
+        }
+
+        #datePicker:focus {
+            outline: 2px solid #2563eb;
+            outline-offset: 1px;
+        }
+
+        /* ── Quick filter buttons ── */
+        .filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            padding-top: 20px;
+        }
+
+        .filter-btn {
+            padding: 7px 16px;
+            font-size: 13px;
+            font-weight: 500;
+            border: 1px solid #d1d5db;
+            border-radius: 20px;
+            background: #fff;
+            color: #444;
+            cursor: pointer;
+            transition: all 0.15s;
+            white-space: nowrap;
+        }
+
+        .filter-btn:hover {
+            border-color: #2563eb;
+            color: #2563eb;
+        }
+
+        .filter-btn.active {
+            background: #2563eb;
+            color: #fff;
+            border-color: #2563eb;
+        }
+
+        /* ── Output section ── */
+        .output-section {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .output-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .output-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #111;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .task-count-badge {
+            font-size: 12px;
+            background: #e0e7ff;
+            color: #3730a3;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-weight: 600;
+        }
+
+        .output-panel {
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 20px;
+            min-height: 320px;
+            max-height: 62vh;
+            overflow-y: auto;
+        }
+
+        .output-empty {
+            color: #999;
+            text-align: center;
+            padding: 60px 20px;
+            font-size: 14px;
+        }
+
+        /* ── Task card ── */
+        .task-item {
+            margin-bottom: 14px;
+            padding: 14px 16px;
+            background: #fafafa;
+            border-left: 4px solid #2563eb;
+            border-radius: 5px;
+        }
+
+        .task-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .task-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+
+        .task-title {
+            font-weight: 700;
+            color: #111;
+            font-size: 14px;
+            flex: 1;
+        }
+
+        .task-priority {
+            display: inline-block;
+            padding: 2px 9px;
+            border-radius: 3px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .task-priority.high   { background: #fee2e2; color: #991b1b; }
+        .task-priority.medium { background: #fef3c7; color: #92400e; }
+        .task-priority.low    { background: #dbeafe; color: #1e40af; }
+
+        .task-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-bottom: 8px;
+        }
+
+        .task-meta-item {
+            font-size: 12px;
+            color: #666;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .task-meta-item .label {
+            font-weight: 600;
+            color: #444;
+        }
+
+        .task-description {
+            color: #555;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        /* ── Alert boxes ── */
+        .alert {
+            padding: 12px 16px;
+            border-radius: 5px;
+            margin-bottom: 14px;
+            font-size: 13px;
+        }
+
+        .alert-error   { background: #fee2e2; color: #991b1b; border-left: 4px solid #dc2626; }
+        .alert-success { background: #f0fdf4; color: #166534; border-left: 4px solid #16a34a; }
+
+        .status-text {
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+            padding: 60px 20px;
+        }
+
+        @media (max-width: 600px) {
+            .toolbar { flex-direction: column; }
+            .filters { padding-top: 0; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <!-- Header -->
+    <div class="header">
+        <h1>Task Generation Agent</h1>
+        <p>Generate customer follow-up tasks from conversation history</p>
+    </div>
+
+    <!-- Generate button -->
+    <div class="controls">
+        <button class="btn-generate" id="generateBtn" onclick="generateTasks()">
+            Generate Tasks
+        </button>
+    </div>
+
+    <!-- Toolbar: date picker + quick filters -->
+    <div class="toolbar">
+        <div class="calendar-block">
+            <label for="datePicker">Filter by Date</label>
+            <input type="text" id="datePicker" placeholder="Pick a date…" readonly>
+        </div>
+        <div class="filters">
+            <button class="filter-btn active" data-filter="all"      onclick="applyFilter('all',      this)">All Tasks</button>
+            <button class="filter-btn"         data-filter="today"    onclick="applyFilter('today',    this)">Today</button>
+            <button class="filter-btn"         data-filter="tomorrow" onclick="applyFilter('tomorrow', this)">Tomorrow</button>
+            <button class="filter-btn"         data-filter="week"     onclick="applyFilter('week',     this)">This Week</button>
+            <button class="filter-btn"         data-filter="nodate"   onclick="applyFilter('nodate',   this)">No Date</button>
+        </div>
+    </div>
+
+    <!-- Output -->
+    <div class="output-section">
+        <div class="output-header">
+            <div class="output-title">Generated Tasks</div>
+            <div class="task-count-badge" id="taskCountBadge" style="display:none"></div>
+        </div>
+        <div class="output-panel" id="outputPanel">
+            <div class="output-empty">Click "Generate Tasks" to create follow-up tasks from customer conversations</div>
+        </div>
+    </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script>
+    /* ── State ── */
+    let allTasks     = [];
+    let activeFilter = 'all';
+    let selectedDate = null;   // YYYY-MM-DD string or null
+
+    /* ── Flatpickr init ── */
+    const fp = flatpickr('#datePicker', {
+        dateFormat: 'Y-m-d',
+        disableMobile: true,
+        onChange: function(selectedDates, dateStr) {
+            selectedDate = dateStr || null;
+            clearQuickFilterActive();
+            renderTasks();
+        }
+    });
+
+    /* ── Quick filter ── */
+    function applyFilter(filter, btn) {
+        activeFilter = filter;
+        selectedDate = null;
+        fp.clear();
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderTasks();
+    }
+
+    function clearQuickFilterActive() {
+        activeFilter = 'custom';
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    }
+
+    /* ── Date helpers ── */
+    function todayStr() {
+        return new Date().toISOString().slice(0, 10);
+    }
+
+    function tomorrowStr() {
+        const d = new Date();
+        d.setDate(d.getDate() + 1);
+        return d.toISOString().slice(0, 10);
+    }
+
+    function weekEndStr() {
+        const d = new Date();
+        d.setDate(d.getDate() + 6);
+        return d.toISOString().slice(0, 10);
+    }
+
+    function matchesFilter(task) {
+        const due = task.due_date || '';
+        if (selectedDate) return due === selectedDate;
+        switch (activeFilter) {
+            case 'today':    return due === todayStr();
+            case 'tomorrow': return due === tomorrowStr();
+            case 'week':     return due >= todayStr() && due <= weekEndStr();
+            case 'nodate':   return !due;
+            default:         return true;
+        }
+    }
+
+    /* ── Render ── */
+    function renderTasks() {
+        const panel = document.getElementById('outputPanel');
+        const badge = document.getElementById('taskCountBadge');
+
+        if (allTasks.length === 0) {
+            panel.innerHTML = '<div class="output-empty">No tasks generated yet.</div>';
+            badge.style.display = 'none';
+            return;
+        }
+
+        const filtered = allTasks.filter(matchesFilter);
+
+        badge.textContent  = filtered.length + ' task' + (filtered.length !== 1 ? 's' : '');
+        badge.style.display = 'inline-block';
+
+        if (filtered.length === 0) {
+            panel.innerHTML = '<div class="output-empty">No tasks match the selected filter.</div>';
+            return;
+        }
+
+        let html = '';
+        filtered.forEach(task => {
+            const priority    = (task.priority || 'medium').toLowerCase();
+            const dueLabel    = task.due_date          || '<em style="color:#bbb">—</em>';
+            const durLabel    = task.estimated_duration || '<em style="color:#bbb">—</em>';
+            const companyLabel = escapeHtml(task.company_name && task.company_name.trim()
+                                   ? task.company_name
+                                   : 'N/A');
+
+            html += `
+            <div class="task-item">
+                <div class="task-header">
+                    <div class="task-title">${escapeHtml(task.title)}</div>
+                    <div class="task-priority ${priority}">${escapeHtml(task.priority || 'Medium')}</div>
+                </div>
+                <div class="task-meta">
+                    <div class="task-meta-item"><span class="label">Company:</span> ${companyLabel}</div>
+                    <div class="task-meta-item"><span class="label">Contact:</span> ${escapeHtml(task.customer || '')}</div>
+                    <div class="task-meta-item"><span class="label">Due:</span> ${dueLabel}</div>
+                    <div class="task-meta-item"><span class="label">Est:</span> ${durLabel}</div>
+                </div>
+                <div class="task-description">${escapeHtml(task.description)}</div>
+            </div>`;
+        });
+
+        panel.innerHTML = html;
+    }
+
+    /* ── API call ── */
+    function generateTasks() {
+        const btn   = document.getElementById('generateBtn');
+        const panel = document.getElementById('outputPanel');
+        const badge = document.getElementById('taskCountBadge');
+
+        btn.disabled        = true;
+        badge.style.display = 'none';
+        panel.innerHTML     = '<div class="status-text">Generating tasks…</div>';
+
+        fetch('/api/generate-tasks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' }
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (!data.success) {
+                panel.innerHTML = `<div class="alert alert-error"><strong>Error:</strong> ${escapeHtml(data.error || 'Unknown error')}</div>`;
+                return;
+            }
+
+            allTasks = data.generated_tasks || [];
+
+            if (allTasks.length === 0) {
+                panel.innerHTML = '<div class="output-empty">No tasks were generated in this run.</div>';
+                return;
+            }
+
+            const successMsg = document.createElement('div');
+            successMsg.className = 'alert alert-success';
+            successMsg.innerHTML = `<strong>Success:</strong> ${allTasks.length} task(s) generated.`;
+            panel.innerHTML = '';
+            panel.appendChild(successMsg);
+
+            renderTasks();
+        })
+        .catch(err => {
+            panel.innerHTML = `<div class="alert alert-error">Error: ${escapeHtml(err.message)}</div>`;
+        })
+        .finally(() => {
+            btn.disabled = false;
+        });
+    }
+
+    /* ── Utility ── */
+    function escapeHtml(text) {
+        if (text === null || text === undefined) return '';
+        const d = document.createElement('div');
+        d.textContent = String(text);
+        return d.innerHTML;
+    }
+
+    window.addEventListener('load', () => {
+        document.getElementById('generateBtn').focus();
+    });
+</script>
+</body>
+</html>
