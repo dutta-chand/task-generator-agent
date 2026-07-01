@@ -125,10 +125,10 @@ Expected output:
 
 ```
 Starting Autonomous Task Generation Agent...
-✓ Database connection successful
-✓ Task scheduler service initialized
-✓ Agent is running on http://127.0.0.1:5000
-✓ Access the web interface to manually generate tasks
+[ok] Database connection successful
+[ok] Task scheduler service initialized
+[ok] Agent is running on http://127.0.0.1:5000
+[ok] Access the web interface to manually generate tasks
 ```
 
 ## Usage

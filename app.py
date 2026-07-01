@@ -1,34 +1,29 @@
 """
 Autonomous Task Generation Agent - Main Application
-Runs a Flask app with integrated APScheduler for manual task generation.
 """
 
 import sys
-import logging
 from flask import Flask, render_template, jsonify, request
 
 from config.settings import Config
 from database.connection import DatabaseManager
 from scheduler.daily_scheduler import DailyTaskScheduler
+from services.comment_service import CommentService
 from utils.logger import setup_logger
 
 
 def create_app():
-    """Factory function to create Flask app."""
     app = Flask(__name__, template_folder='templates')
     app.config.from_object(Config)
     return app
 
 
 def main():
-    """Application entry point."""
-    # Setup logging
     global logger
     logger = setup_logger("TaskGenerationAgent")
-    
+
     logger.info("Starting Autonomous Task Generation Agent...")
-    
-    # Verify database connectivity
+
     try:
         db_manager = DatabaseManager()
         db_manager.test_connection()
@@ -36,55 +31,59 @@ def main():
     except Exception as e:
         logger.error(f"✗ Database connection failed: {e}")
         sys.exit(1)
-    
-    # Create Flask app
-    app = create_app()
-    
-    # Initialize task scheduler service (for on-demand execution)
+
+    app            = create_app()
     task_scheduler = DailyTaskScheduler()
-    
+    comment_svc    = CommentService()
+
     logger.info("[ok] Task scheduler service initialized")
     logger.info("[ok] Agent is running on http://127.0.0.1:5000")
-    logger.info("[ok] Access the web interface to manually generate tasks")
-    
-    # Frontend route - serve the task generation UI
+
     @app.route('/', methods=['GET'])
     def index():
-        """Serve the task generation frontend."""
         return render_template('index.html')
-    
-    # Health check route
+
     @app.route('/health', methods=['GET'])
     def health():
-        """Health check endpoint."""
         return jsonify({'status': 'ok', 'service': 'task_generation_agent'}), 200
-    
-    # API endpoint for manual task generation
+
     @app.route('/api/generate-tasks', methods=['POST'])
     def api_generate_tasks():
-        """
-        API endpoint to manually trigger task generation.
-        Executes the same pipeline as the scheduler.
-        """
         try:
             logger.info("Manual task generation requested via API")
-            
-            # Execute task generation using existing scheduler logic
             result = task_scheduler.run()
-            
-            # Return the result as JSON
             return jsonify(result), 200
-        
         except Exception as e:
             logger.error(f"Error during manual task generation: {e}")
-            return jsonify({
-                'success': False,
-                'error': str(e)
-            }), 500
-    
-    # Run Flask app
+            return jsonify({'success': False, 'error': str(e)}), 500
+
+    @app.route('/api/update-task-status', methods=['POST'])
+    def api_update_task_status():
+        """Mark a company task as Completed / Pending / Cancelled."""
+        try:
+            data       = request.get_json(force=True) or {}
+            task_id    = data.get('task_id')
+            new_status = data.get('status')
+
+            if not task_id or not new_status:
+                return jsonify({'success': False, 'error': 'task_id and status are required'}), 400
+
+            allowed = {'Pending', 'Completed', 'Cancelled'}
+            if new_status not in allowed:
+                return jsonify({'success': False, 'error': f'status must be one of {allowed}'}), 400
+
+            ok = comment_svc.update_task_status(task_id, new_status)
+            if ok:
+                return jsonify({'success': True, 'task_id': task_id, 'status': new_status}), 200
+            else:
+                return jsonify({'success': False, 'error': 'Task not found or update failed'}), 404
+
+        except Exception as e:
+            logger.error(f"Error updating task status: {e}")
+            return jsonify({'success': False, 'error': str(e)}), 500
+
     try:
-        app.run(host='127.0.0.1', port=5000, debug=True, use_reloader=False)
+        app.run(host='127.0.0.1', port=5000, debug=False, use_reloader=False)
     except KeyboardInterrupt:
         logger.info("Application interrupted by user.")
         sys.exit(0)
